@@ -24,6 +24,14 @@
     <script type="module">
         import { CloudService } from './js/firebase-service.js?v=1527';
 
+        // שמירה על המבחן (נעילה במקש Windows / מעבר לאפליקציה, טיימר בולט). נטען אחרי כתיבת המבחן,
+        // ולכן חל גם על מבחנים שכבר שמורים בענן, בלי לבנות אותם מחדש.
+        function addExamGuard() {
+            const s = document.createElement('script');
+            s.src = 'js/exam-guard.js?v=1';
+            document.body.appendChild(s);
+        }
+
         async function initExam() {
             const examId = localStorage.getItem('activeExamID');
             const studentName = localStorage.getItem('studentName') || 'תלמיד לא ידוע';
@@ -76,6 +84,7 @@
                     document.open();
                     document.write(examDoc.htmlContent);
                     document.close();
+                    addExamGuard();
 
                     setTimeout(async () => {
                         const nameField = document.getElementById('studentNameField');
@@ -110,6 +119,7 @@
                     document.open();
                     document.write(htmlString);
                     document.close();
+                    addExamGuard();
 
                     // שחזור תשובות — גם למבחן ישן שנבנה דינמית
                     setTimeout(async () => {
