@@ -301,10 +301,26 @@ const App = {
         if (file) {
             const reader = new FileReader();
             reader.onload = function(e) {
-                ExamState.logoData = e.target.result;
-                UI.elements.previewLogo.src = ExamState.logoData;
-                UI.elements.previewLogo.style.display = 'block';
-                if(document.getElementById('logoStatus')) document.getElementById('logoStatus').textContent = 'לוגו נטען';
+                const apply = (data) => {
+                    ExamState.logoData = data;
+                    UI.elements.previewLogo.src = ExamState.logoData;
+                    UI.elements.previewLogo.style.display = 'block';
+                    if(document.getElementById('logoStatus')) document.getElementById('logoStatus').textContent = 'לוגו נטען';
+                };
+                const original = e.target.result;
+                // לוגו גדול מקטינים ל-400 פיקסלים לכל היותר (הוא מוצג עד 200x150), כדי שהמבחן לא יעבור את מגבלת הגודל בענן
+                if (original.length < 150000 || !/^data:image\/(png|jpe?g|webp)/i.test(original)) { apply(original); return; }
+                const img = new Image();
+                img.onload = function() {
+                    const scale = Math.min(1, 400 / Math.max(img.width, img.height));
+                    const c = document.createElement('canvas');
+                    c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+                    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                    const small = /^data:image\/png/i.test(original) ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.85);
+                    apply(small.length < original.length ? small : original);
+                };
+                img.onerror = function() { apply(original); };
+                img.src = original;
             };
             reader.readAsDataURL(file);
         }

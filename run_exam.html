@@ -44,7 +44,9 @@
             }
 
             try {
-                const examDoc = await CloudService.getExamHtml(examId).then(html => html ? { htmlContent: html } : CloudService.getExam(examId));
+                const examDoc = CloudService.getExamForStudent
+                    ? await CloudService.getExamForStudent(examId)
+                    : await CloudService.getExamHtml(examId).then(html => html ? { htmlContent: html } : CloudService.getExam(examId));
                 
                 if (!examDoc) {
                     alert('קובץ המבחן לא נמצא במאגר המערכת.');
@@ -79,7 +81,7 @@
                     } catch(e) { console.warn('restoreAnswers error:', e); }
                 }
 
-                // בדיקה: האם זה מבחן חדש שיש לו HTML מוכן?
+                // מבחן ישן שנשמר עם HTML מוכן: מציגים אותו כמו קודם
                 if (examDoc.htmlContent) {
                     document.open();
                     document.write(examDoc.htmlContent);
@@ -94,25 +96,24 @@
                         await restoreAnswersInExam();
                     }, 500);
                 } 
-                // גיבוי: האם זה מבחן ישן שצריך לבנות את ה-HTML שלו עכשיו?
+                // מבחן שנשמר פעם אחת (מצב העורך בלבד): בונים את דף התלמיד כאן בדפדפן
                 else if (examDoc.state) {
-                    console.log("Old exam format detected. Building HTML dynamically...");
                     const state = examDoc.state;
-                    const meta = state.meta || { duration: 90, unlockCodeHash: '', teacherEmail: '', driveLink: '' };
+                    const meta = examDoc.meta || state.meta || { duration: 90, unlockCodeHash: '', teacherEmail: '', driveLink: '' };
 
                     const htmlString = HTMLBuilder.build(
-                        studentName, 
+                        "", 
                         state.questions || [], 
                         state.instructions || {general: '', parts: {}}, 
                         state.examTitle || 'מבחן', 
                         state.logoData, 
                         state.solutionDataUrl, 
-                        meta.duration, 
+                        meta.duration || 90, 
                         meta.unlockCodeHash, 
                         state.parts || [], 
                         meta.teacherEmail, 
                         meta.driveLink, 
-                        examDoc, 
+                        null, // בלי עותק מוטמע של המבחן: לתלמיד לא צריך אותו
                         state.theme || {}
                     );
 
@@ -121,8 +122,10 @@
                     document.close();
                     addExamGuard();
 
-                    // שחזור תשובות — גם למבחן ישן שנבנה דינמית
                     setTimeout(async () => {
+                        const nameField = document.getElementById('studentNameField');
+                        if(nameField) nameField.value = studentName;
+                        document.title = `מבחן - ${studentName}`;
                         await restoreAnswersInExam();
                     }, 500);
                 } else {

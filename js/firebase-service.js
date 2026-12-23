@@ -1,6 +1,6 @@
 // firebase-service.js v1.5.27 — cache-bust
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { getFirestore, collection, addDoc, getDocs, doc, setDoc, deleteDoc, query, where, getDoc, orderBy, limit, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import { getFirestore, collection, addDoc, getDocs, doc, setDoc, deleteDoc, query, where, getDoc, orderBy, limit, onSnapshot, deleteField } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 // ---- Cache פנימי (30 שניות TTL) ----
 const CACHE_TTL = 30_000;
@@ -23,21 +23,52 @@ const firebaseConfig = {
   appId: "1:629462460886:web:a9376590cc03a4fb849c77"
 };
 
-const app = initializeApp(firebaseConfig);
+// אם הקובץ נטען פעמיים באותו דף (למשל בגרסת מטמון אחרת), משתמשים באותו חיבור במקום לקרוס
+const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 const db = getFirestore(app);
+
+// ---- שמירת מבחן פעם אחת ----
+// נשמר רק מצב העורך (בלי עותק HTML), ודף התלמיד נבנה ממנו בדפדפן.
+// קובץ הפתרון נשמר במסמך נפרד, כדי שלא יירד לתלמידים יחד עם המבחן.
+function examContentDocs(examData) {
+    const { htmlContent, state, ...lightData } = examData;
+    const { solutionDataUrl, ...studentState } = state || {};
+    const main = { state: studentState, meta: lightData.meta || {}, format: 2 };
+    if (htmlContent) main.htmlContent = htmlContent; // תאימות לקוד ישן ששולח HTML
+    const solutionDoc = { solutionDataUrl: solutionDataUrl || null };
+    // Firebase לא שומר מסמך מעל 1MB. בודקים מראש ונותנים הודעה ברורה במקום שגיאה כללית
+    const MAX = 1_000_000;
+    const bytes = o => new TextEncoder().encode(JSON.stringify(o)).length;
+    const mainSize = bytes(main);
+    if (mainSize > MAX) {
+        const logo = studentState.logoData ? bytes(studentState.logoData) : 0;
+        const hint = logo > 200_000 ? ' הלוגו לבד תופס ' + Math.round(logo / 1024) + 'KB, כדאי להעלות לוגו קטן יותר.' : ' כדאי להקטין תמונות שהוטמעו במבחן.';
+        throw new Error('המבחן גדול מדי לשמירה (' + Math.round(mainSize / 1024) + 'KB מתוך 1MB).' + hint);
+    }
+    if (bytes(solutionDoc) > MAX) throw new Error('קובץ הפתרון גדול מדי לשמירה (מעל 1MB).');
+    return { lightData, main, solution: solutionDoc };
+}
 
 export const CloudService = {
     async uploadExam(examData) {
-        const { htmlContent, state, ...lightData } = examData;
+        const { lightData, main, solution } = examContentDocs(examData);
         const examRef = await addDoc(collection(db, "exams"), lightData);
-        await setDoc(doc(db, "exams", examRef.id, "content", "main"), { htmlContent, state });
+        await Promise.all([
+            setDoc(doc(db, "exams", examRef.id, "content", "main"), main),
+            setDoc(doc(db, "exams", examRef.id, "content", "solution"), solution)
+        ]);
         cacheInvalidate('allExams', 'activeExams');
         return examRef;
     },
     async updateExam(examID, examData) {
-        const { htmlContent, state, ...lightData } = examData;
-        await setDoc(doc(db, "exams", examID), lightData, { merge: true });
-        await setDoc(doc(db, "exams", examID, "content", "main"), { htmlContent, state });
+        const { lightData, main, solution } = examContentDocs(examData);
+        await Promise.all([
+            // מבחנים ישנים שמרו את כל ה-HTML גם במסמך הראשי, ואז כל טעינה של רשימת המבחנים הורידה אותו.
+            // בעדכון מבחן מוחקים את השדות האלה מהמסמך הראשי (התוכן נשמר ב-content/main)
+            setDoc(doc(db, "exams", examID), { ...lightData, htmlContent: deleteField(), state: deleteField() }, { merge: true }),
+            setDoc(doc(db, "exams", examID, "content", "main"), main),
+            setDoc(doc(db, "exams", examID, "content", "solution"), solution)
+        ]);
         cacheInvalidate('allExams', 'activeExams');
     },
     async deleteExam(examID) {
@@ -47,9 +78,10 @@ export const CloudService = {
 
     // ---- שכפול מבחן ----
     async duplicateExam(examID) {
-        const [meta, content] = await Promise.all([
+        const [meta, content, solution] = await Promise.all([
             getDoc(doc(db, "exams", examID)),
-            getDoc(doc(db, "exams", examID, "content", "main"))
+            getDoc(doc(db, "exams", examID, "content", "main")),
+            getDoc(doc(db, "exams", examID, "content", "solution")).catch(() => null)
         ]);
         if (!meta.exists()) throw new Error("מבחן לא נמצא");
         const { id: _id, ...metaData } = { id: examID, ...meta.data() };
@@ -57,6 +89,9 @@ export const CloudService = {
         const newRef = await addDoc(collection(db, "exams"), newMeta);
         if (content.exists()) {
             await setDoc(doc(db, "exams", newRef.id, "content", "main"), content.data());
+        }
+        if (solution && solution.exists()) {
+            await setDoc(doc(db, "exams", newRef.id, "content", "solution"), solution.data());
         }
         cacheInvalidate('allExams', 'activeExams');
         return newRef.id;
@@ -110,14 +145,33 @@ export const CloudService = {
         cacheInvalidate('allExams', 'activeExams');
         return await setDoc(doc(db, "exams", examID), { active: !currentActive }, { merge: true });
     },
+    // למורה (עריכה, בדיקה, הורדה): כולל קובץ הפתרון ופרטי המבחן
     async getExam(examID) {
-        // שתי הקריאות במקביל (במקום אחת אחרי השנייה): חוסך סבב לשרת במבחנים ישנים
+        const [contentSnap, docSnap, solSnap] = await Promise.all([
+            getDoc(doc(db, "exams", examID, "content", "main")),
+            getDoc(doc(db, "exams", examID)),
+            getDoc(doc(db, "exams", examID, "content", "solution")).catch(() => null)
+        ]);
+        const base = docSnap.exists() ? docSnap.data() : null;
+        if (!contentSnap.exists()) return base;
+        const data = contentSnap.data();
+        if (!data.meta && base && base.meta) data.meta = base.meta;
+        if (data.state && solSnap && solSnap.exists() && solSnap.data().solutionDataUrl) {
+            data.state = { ...data.state, solutionDataUrl: solSnap.data().solutionDataUrl };
+        }
+        return data;
+    },
+    // לתלמיד: רק מה שצריך כדי לבנות את המבחן, בלי קובץ הפתרון
+    async getExamForStudent(examID) {
         const [contentSnap, docSnap] = await Promise.all([
             getDoc(doc(db, "exams", examID, "content", "main")),
             getDoc(doc(db, "exams", examID))
         ]);
-        if (contentSnap.exists()) return contentSnap.data();
-        return docSnap.exists() ? docSnap.data() : null;
+        const base = docSnap.exists() ? docSnap.data() : null;
+        if (!contentSnap.exists()) return base; // מבחן ישן מאוד: הכול במסמך הראשי
+        const data = contentSnap.data();
+        if (!data.meta && base && base.meta) data.meta = base.meta;
+        return data;
     },
     async getExamHtml(examID) {
         const contentRef = doc(db, "exams", examID, "content", "main");
@@ -199,7 +253,7 @@ export const LiveService = {
         return onSnapshot(q, snap => {
             const result = snap.docs.map(mapExam);
             cacheSet('activeExams', result);
-            onData(result);
+            onData(result, { fromCache: snap.metadata.fromCache });
         }, onError);
     },
     // כל המבחנים (למורה)

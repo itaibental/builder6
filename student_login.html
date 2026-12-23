@@ -105,10 +105,12 @@
         };
 
         // פונקציה לטעינת מבחנים פעילים
-        function renderExams(exams) {
+        function renderExams(exams, info) {
             const listContainer = document.getElementById('examsList');
             if (!exams || exams.length === 0) {
-                listContainer.innerHTML = '<p style="text-align:center; color:#e74c3c;">אין מבחנים פעילים כרגע.</p>';
+                // תשובה ריקה מהמטמון עוד לא אומרת שאין מבחנים: ממתינים לתשובה מהשרת
+                if (info && info.fromCache) { listContainer.innerHTML = '<p style="text-align:center;">טוען מבחנים...</p>'; return; }
+                listContainer.innerHTML = '<p style="text-align:center; color:#e74c3c;">אין מבחנים פעילים כרגע.<br><small style="color:#7f8c8d;">הרשימה תתעדכן לבד כשהמורה יפרסם מבחן.</small></p>';
                 return;
             }
 

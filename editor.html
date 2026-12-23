@@ -191,7 +191,7 @@
             return;
         }
         
-        UI.showToast('מייצר קובץ HTML ומעלה לענן...', 'info');
+        UI.showToast('מעלה את המבחן לענן...', 'info');
         
         // איסוף מטא-דאטה מהשדות
         const duration = document.getElementById('examDurationInput').value || 90;
@@ -200,32 +200,11 @@
         const driveLink = document.getElementById('driveFolderInput').value || '';
         const hash = Utils.simpleHash(unlockCode);
 
-        const projectData = {
-            state: ExamState,
-            meta: { duration, unlockCode, teacherEmail, driveLink, examTitle: ExamState.examTitle, generalInstructions: ExamState.instructions.general }
-        };
+        // נשמר רק מצב העורך. דף התלמיד נבנה ממנו בדפדפן, וקובץ HTML עצמאי נבנה בלחיצה על "הורד מבחן (HTML)".
 
-        // בניית ה-HTML המלא באמצעות המחולל
-        const generatedHTML = HTMLBuilder.build(
-            "", // השם ריק כרגע, יתמלא אצל התלמיד
-            ExamState.questions,
-            ExamState.instructions,
-            ExamState.examTitle,
-            ExamState.logoData,
-            ExamState.solutionDataUrl,
-            duration,
-            hash,
-            ExamState.parts,
-            teacherEmail,
-            driveLink,
-            projectData,
-            ExamState.theme
-        );
-
-        // עטיפת הנתונים להעלאה (כולל ה-HTML השלם)
+        // עטיפת הנתונים להעלאה
         const cloudPayload = {
             title: ExamState.examTitle,
-            htmlContent: generatedHTML, // שומרים את ה-HTML
             state: JSON.parse(JSON.stringify(ExamState)),
             meta: { duration, unlockCodeHash: hash, teacherEmail, driveLink },
             active: true,
@@ -261,30 +240,10 @@
         const driveLink = document.getElementById('driveFolderInput').value || '';
         const hash = Utils.simpleHash(unlockCode);
 
-        const projectData = {
-            state: ExamState,
-            meta: { duration, unlockCode, teacherEmail, driveLink, examTitle: ExamState.examTitle, generalInstructions: ExamState.instructions.general }
-        };
-
-        const generatedHTML = HTMLBuilder.build(
-            "",
-            ExamState.questions,
-            ExamState.instructions,
-            ExamState.examTitle,
-            ExamState.logoData,
-            ExamState.solutionDataUrl,
-            duration,
-            hash,
-            ExamState.parts,
-            teacherEmail,
-            driveLink,
-            projectData,
-            ExamState.theme
-        );
+        // נשמר רק מצב העורך. דף התלמיד נבנה ממנו בדפדפן, וקובץ HTML עצמאי נבנה בלחיצה על "הורד מבחן (HTML)".
 
         const cloudPayload = {
             title: ExamState.examTitle,
-            htmlContent: generatedHTML,
             state: JSON.parse(JSON.stringify(ExamState)),
             meta: { duration, unlockCodeHash: hash, teacherEmail, driveLink },
             active: true,
