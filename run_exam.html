@@ -7,6 +7,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;700&display=swap" rel="stylesheet">
     <script src="js/utils.js"></script>
     <script src="js/generator-html.js"></script>
+    <script src="js/seb.js"></script>
     <style>
         body { font-family: 'Rubik', sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; background: #f4f6f8; margin: 0; color: #2c3e50; }
         .loader-box { text-align: center; background: white; padding: 40px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border: 1px solid #eee; }
@@ -27,9 +28,15 @@
         // שמירה על המבחן (נעילה במקש Windows / מעבר לאפליקציה, טיימר בולט). נטען אחרי כתיבת המבחן,
         // ולכן חל גם על מבחנים שכבר שמורים בענן, בלי לבנות אותם מחדש.
         function addExamGuard() {
-            const s = document.createElement('script');
-            s.src = 'js/exam-guard.js?v=1';
-            document.body.appendChild(s);
+            // seb.js נטען קודם, כי שומר המבחן בודק אם הוא רץ בתוך Safe Exam Browser
+            const seb = document.createElement('script');
+            seb.src = 'js/seb.js?v=1';
+            seb.onload = seb.onerror = () => {
+                const s = document.createElement('script');
+                s.src = 'js/exam-guard.js?v=2';
+                document.body.appendChild(s);
+            };
+            document.body.appendChild(seb);
         }
 
         async function initExam() {
@@ -51,6 +58,17 @@
                 if (!examDoc) {
                     alert('קובץ המבחן לא נמצא במאגר המערכת.');
                     window.location.href = 'student_login.html';
+                    return;
+                }
+
+                // מבחן שהמורה הגדיר "רק Safe Exam Browser": לא נפתח בדפדפן רגיל
+                const browserMode = (examDoc.meta && examDoc.meta.browserMode) || 'any';
+                if (browserMode === 'seb' && !SEBHelper.inSEB()) {
+                    document.querySelector('.loader-box').innerHTML =
+                        '<div style="font-size:3rem;">🔒</div><h2>את המבחן הזה פותחים רק ב-Safe Exam Browser</h2>'
+                        + '<p>המורה הגדיר שהמבחן נפתח רק בדפדפן המבחנים.</p>'
+                        + '<p><a href="' + SEBHelper.launchLink() + '" style="display:inline-block;background:#2c3e50;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;">פתיחה ב-Safe Exam Browser</a></p>'
+                        + '<p><a href="student_login.html">חזרה למסך הכניסה</a></p>';
                     return;
                 }
 

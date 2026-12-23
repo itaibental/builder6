@@ -23,6 +23,10 @@ const App = {
                     const el = document.getElementById('teacherEmailInput');
                     if (el) el.value = savedMeta.teacherEmail;
                 }
+                if (savedMeta.browserMode) {
+                    const el = document.getElementById('browserModeInput');
+                    if (el) el.value = savedMeta.browserMode;
+                }
                 if (savedMeta.driveLink) {
                     const el = document.getElementById('driveFolderInput');
                     if (el) el.value = savedMeta.driveLink;

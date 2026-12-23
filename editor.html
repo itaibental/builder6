@@ -61,6 +61,11 @@
                             <input type="text" id="unlockCodeInput" value="1234">
                         </div>
                     </div>
+                    <label for="browserModeInput" style="font-size: 0.8rem;">דפדפן למבחן</label>
+                    <select id="browserModeInput">
+                        <option value="any">כרום או Safe Exam Browser</option>
+                        <option value="seb">רק Safe Exam Browser</option>
+                    </select>
                 </div>
                 <div class="form-group">
                     <label>הגשה</label>
@@ -206,7 +211,7 @@
         const cloudPayload = {
             title: ExamState.examTitle,
             state: JSON.parse(JSON.stringify(ExamState)),
-            meta: { duration, unlockCodeHash: hash, teacherEmail, driveLink },
+            meta: { duration, unlockCodeHash: hash, teacherEmail, driveLink, browserMode: (document.getElementById('browserModeInput') || {}).value || 'any' },
             active: true,
             createdAt: Date.now()
         };
@@ -245,7 +250,7 @@
         const cloudPayload = {
             title: ExamState.examTitle,
             state: JSON.parse(JSON.stringify(ExamState)),
-            meta: { duration, unlockCodeHash: hash, teacherEmail, driveLink },
+            meta: { duration, unlockCodeHash: hash, teacherEmail, driveLink, browserMode: (document.getElementById('browserModeInput') || {}).value || 'any' },
             active: true,
             updatedAt: Date.now()
         };

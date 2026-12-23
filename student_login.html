@@ -31,6 +31,7 @@
         <div class="login-card">
             <div id="step1">
                 <h2>הזדהות למערכת</h2>
+                <div id="sebBox" style="display:none; text-align:center; margin-bottom:15px;"></div>
                 <p style="color:#7f8c8d; margin-bottom:20px;">אנא הזן את תעודת הזהות שלך כדי לצפות במבחנים הזמינים עבורך.</p>
                 
                 <input type="text" id="studentID" class="id-input" placeholder="הכנס תעודת זהות (9 ספרות)" onkeypress="handleEnter(event)">
@@ -60,6 +61,23 @@
         }
     </script>
 
+    <script src="js/seb.js"></script>
+    <script>
+        (function () {
+            const box = document.getElementById('sebBox');
+            if (SEBHelper.inSEB()) {
+                box.innerHTML = '<span style="color:#27ae60;">🔒 המבחן פועל ב-Safe Exam Browser</span>';
+                box.style.display = 'block';
+                return;
+            }
+            SEBHelper.configAvailable().then(ok => {
+                if (!ok) return;
+                box.innerHTML = '<a href="' + SEBHelper.launchLink() + '" class="btn-download" style="display:inline-block; background:#2c3e50; color:#fff; padding:10px 18px; border-radius:8px; text-decoration:none;">🔒 פתיחה ב-Safe Exam Browser</a>'
+                    + '<div style="font-size:0.8rem; color:#7f8c8d; margin-top:6px;">אפשר גם להמשיך כאן בכרום, אם המורה לא חייב את Safe Exam Browser</div>';
+                box.style.display = 'block';
+            });
+        })();
+    </script>
     <script type="module">
         import { CloudService, LiveService } from './js/firebase-service.js?v=1527';
         const REFRESH_MS = 40000; // קצב רענון גיבוי של רשימת המבחנים (40 שניות)

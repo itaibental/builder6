@@ -13,6 +13,10 @@
     function writeState(patch) { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(readState(), patch))); } catch (e) {} }
     function clearState() { try { localStorage.removeItem(KEY); } catch (e) {} }
 
+    // בתוך Safe Exam Browser התוכנה עצמה חוסמת את מקש Windows ומעבר בין אפליקציות.
+    // לכן לא נועלים שם על איבוד פוקוס (חלונות של SEB עצמו היו נועלים את המבחן בטעות).
+    const inSEB = !!(window.SEBHelper && window.SEBHelper.inSEB());
+
     function mobile() { return typeof isMobile === 'function' ? isMobile() : /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent); }
     function started() { try { return typeof examStarted !== 'undefined' && examStarted; } catch (e) { return false; } }
     function status() { return document.body ? document.body.dataset.status : ''; }
@@ -40,7 +44,21 @@
 
     const origSubmit = window.submitExam;
     if (typeof origSubmit === 'function') {
-        window.submitExam = function () { clearState(); return origSubmit.apply(this, arguments); };
+        window.submitExam = function () {
+            clearState();
+            const r = origSubmit.apply(this, arguments);
+            if (inSEB) {
+                const box = document.getElementById('submissionActions');
+                if (box && !document.getElementById('sebQuitBtn')) {
+                    const a = document.createElement('a');
+                    a.id = 'sebQuitBtn'; a.href = window.SEBHelper.quitUrl();
+                    a.textContent = 'סיום ויציאה מ-Safe Exam Browser';
+                    a.style.cssText = 'display:inline-block;margin-top:15px;background:#fff;color:#2c3e50;padding:10px 20px;border-radius:8px;text-decoration:none;font-weight:bold;';
+                    box.appendChild(a);
+                }
+            }
+            return r;
+        };
     }
 
     // ---- 2. זמן שנותר: נשמר כל שנייה, וממשיך מאותה נקודה אחרי רענון ----
@@ -83,7 +101,7 @@
     // רק ב-Windows: במק אותו מקש הוא Cmd, שמשמש גם להעתק/הדבק.
     const isWindows = /Win/i.test(navigator.platform || '') || /Windows/i.test(navigator.userAgent);
     document.addEventListener('keydown', (e) => {
-        if (!isWindows || !active() || mobile()) return;
+        if (inSEB || !isWindows || !active() || mobile()) return;
         if (e.key === 'Meta' || e.key === 'OS' || e.code === 'MetaLeft' || e.code === 'MetaRight') {
             e.preventDefault();
             window.lockExam();
@@ -92,7 +110,7 @@
 
     // החלון איבד פוקוס (תפריט Start, Alt+Tab, לחיצה על אפליקציה אחרת) — נועלים
     window.addEventListener('blur', () => {
-        if (!active() || mobile() || lockShown()) return;
+        if (inSEB || !active() || mobile() || lockShown()) return;
         setTimeout(() => {
             if (!active() || lockShown() || document.hasFocus()) return;
             const ae = document.activeElement;
